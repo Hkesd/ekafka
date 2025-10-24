@@ -1,9 +1,15 @@
 package ekafka
 
 import (
+	"errors"
 	"time"
 
 	"github.com/segmentio/kafka-go"
+)
+
+var (
+	ErrConfigMissTopic   = errors.New("config miss topic")
+	ErrConfigMissGroupID = errors.New("config miss group id")
 )
 
 type config struct {
@@ -35,6 +41,28 @@ type config struct {
 	CompressType               string // 压缩算法，默认gzip
 	// TLS 参数支持
 	Authentication Authentication
+}
+
+func (c *config) PreValidate() error {
+	if len(c.Consumers) > 0 {
+		for _, consumer := range c.Consumers {
+			err := consumer.PreValidated()
+			if err != nil {
+				return err
+			}
+		}
+	}
+
+	if len(c.ConsumerGroups) > 0 {
+		for _, consumerGroup := range c.ConsumerGroups {
+			err := consumerGroup.PreValidated()
+			if err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
 }
 
 type clientConfig struct {
@@ -105,6 +133,19 @@ type consumerConfig struct {
 	ReadBackoffMax    time.Duration `json:"readBackoffMax" toml:"readBackoffMax"`
 }
 
+// PreValidated 目前只校验topic/groupID
+func (c *consumerConfig) PreValidated() error {
+	if c.Topic == "" {
+		return ErrConfigMissTopic
+	}
+
+	if c.GroupID == "" {
+		return ErrConfigMissGroupID
+	}
+
+	return nil
+}
+
 type consumerGroupConfig struct {
 	GroupID                string                `json:"groupID" toml:"groupID"`
 	Topic                  string                `json:"topic" toml:"topic"`
@@ -127,6 +168,18 @@ type consumerGroupConfig struct {
 	CommitInterval  time.Duration `json:"commitInterval" toml:"commitInterval"`
 	ReadBackoffMin  time.Duration `json:"readBackoffMin" toml:"readBackoffMin"`
 	ReadBackoffMax  time.Duration `json:"readBackoffMax" toml:"readBackoffMax"`
+}
+
+func (c *consumerGroupConfig) PreValidated() error {
+	if c.Topic == "" {
+		return ErrConfigMissTopic
+	}
+
+	if c.GroupID == "" {
+		return ErrConfigMissGroupID
+	}
+
+	return nil
 }
 
 const (
